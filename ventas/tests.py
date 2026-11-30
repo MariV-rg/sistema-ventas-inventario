@@ -210,3 +210,48 @@ class BajasTests(TestCase):
     def test_sin_iniciar_sesion_no_se_puede_usar(self):
         self.client.logout()
         self.assertEqual(self.client.get(reverse('lista_bajas')).status_code, 302)
+
+
+class BuscadorDeDevolucionesTests(TestCase):
+    def setUp(self):
+        self.vendedor = User.objects.create_user('laura', password='Tienda-Segura-2026')
+        Perfil.objects.create(usuario=self.vendedor).roles.set([Rol.objects.get(nombre=Rol.VENDEDOR)])
+        Caja.objects.create(vendedor=self.vendedor, monto_inicial=Decimal('1000'))      # sin caja abierta no se entra
+        self.client.force_login(self.vendedor)
+
+        categoria, _ = Categoria.objects.get_or_create(nombre='Aseo')
+        self.frijol = Producto.objects.create(categoria=categoria, nombre='Fríjol', precio=Decimal('5000'), stock=Decimal('9'))
+        self.jabon = Producto.objects.create(categoria=categoria, nombre='Jabón', precio=Decimal('2000'), stock=Decimal('9'))
+        self.venta_frijol = self.crear_venta(self.frijol)
+        self.venta_jabon = self.crear_venta(self.jabon)
+
+    def crear_venta(self, producto):
+        venta = Venta.objects.create(vendedor=self.vendedor, metodo_pago=Venta.EFECTIVO, total=Decimal('5000'))
+        DetalleVenta.objects.create(venta=venta, producto=producto, cantidad=Decimal('1'),
+                                    precio_unitario=Decimal('5000'), subtotal=Decimal('5000'))
+        return venta
+
+    def buscar(self, texto):
+        respuesta = self.client.get(reverse('devoluciones'), {'q': texto})
+        return [v.id for v in respuesta.context['ventas']]
+
+    def test_sin_texto_muestra_las_ventas(self):
+        self.assertEqual(set(self.buscar('')), {self.venta_frijol.id, self.venta_jabon.id})
+
+    def test_busca_por_producto_sin_importar_mayusculas_ni_tildes(self):
+        self.assertEqual(self.buscar('FRIJOL'), [self.venta_frijol.id])
+        self.assertEqual(self.buscar('jab'), [self.venta_jabon.id])
+
+    def test_busca_por_numero_de_venta_con_o_sin_numeral(self):
+        self.assertEqual(self.buscar(str(self.venta_jabon.id)), [self.venta_jabon.id])
+        self.assertEqual(self.buscar('#' + str(self.venta_jabon.id)), [self.venta_jabon.id])
+
+    def test_busca_por_vendedor(self):
+        self.assertEqual(set(self.buscar('laura')), {self.venta_frijol.id, self.venta_jabon.id})
+
+    def test_varias_palabras_deben_coincidir_todas(self):
+        self.assertEqual(self.buscar('frijol laura'), [self.venta_frijol.id])
+        self.assertEqual(self.buscar('frijol jabon'), [])
+
+    def test_un_texto_que_no_existe_no_muestra_ventas(self):
+        self.assertEqual(self.buscar('zapatos'), [])

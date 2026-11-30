@@ -1,3 +1,4 @@
+import unicodedata
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from functools import wraps
@@ -489,16 +490,49 @@ def destino_de_la_unidad(motivo, producto, reutilizable):
     return Devolucion.DESTINO_PERDIDA
 
 
+def normalizar(texto):
+    """Para buscar sin importar mayúsculas ni tildes: 'Fríjol' = 'frijol'."""
+    sin_tildes = unicodedata.normalize('NFD', texto)
+    return ''.join(c for c in sin_tildes if unicodedata.category(c) != 'Mn').casefold()
+
+
+def venta_coincide(venta, palabras):
+    """
+    Una venta coincide si cada palabra buscada está en su vendedor, su forma de pago o sus productos,
+    o si es exactamente su número (se puede escribir 25 o #25).
+    """
+    base = normalizar(' '.join([
+        venta.vendedor.username,
+        venta.get_metodo_pago_display(),
+        *(detalle.producto.nombre for detalle in venta.detalles.all()),
+    ]))
+    for palabra in palabras:
+        palabra = palabra.lstrip('#')
+        if not ((palabra.isdigit() and palabra == str(venta.id)) or palabra in base):
+            return False
+    return True
+
+
 @rol_requerido(Rol.VENDEDOR)
 @caja_requerida
 def devoluciones(request):
     # lista de ventas confirmadas, para elegir de cuál se devuelve un producto
-    ventas = Venta.objects.select_related('vendedor').prefetch_related('detalles__producto')
-    busqueda = request.GET.get('q', '').strip().lstrip('#')
+    ventas = (Venta.objects.select_related('vendedor').prefetch_related('detalles__producto')
+              .order_by('-fecha'))
+    busqueda = request.GET.get('q', '').strip()
     if busqueda:
-        ventas = ventas.filter(id=busqueda) if busqueda.isdigit() else ventas.none()
+        palabras = normalizar(busqueda).split()
+        encontradas = []
+        for venta in ventas[:500]:                   # se busca entre las 500 ventas más recientes
+            if venta_coincide(venta, palabras):
+                encontradas.append(venta)
+                if len(encontradas) == 50:
+                    break
+        ventas = encontradas
+    else:
+        ventas = ventas[:50]
     return render(request, 'devoluciones_lista.html', {
-        'ventas': ventas[:50],
+        'ventas': ventas,
         'busqueda': request.GET.get('q', ''),
         'caja': caja_abierta(request.user),
     })

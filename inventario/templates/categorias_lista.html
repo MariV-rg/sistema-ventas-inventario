@@ -96,9 +96,10 @@
             </div>
 
             {% if categorias %}
-                <ul class="divide-y divide-slate-100">
+                {% include '_buscador.html' with objetivo='#lista-categorias' placeholder='Buscar categoría...' vacio='#sin-resultados-categorias' %}
+                <ul id="lista-categorias" class="divide-y divide-slate-100">
                     {% for c in categorias %}
-                        <li class="px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                        <li class="px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3" data-fila>
                             <div>
                                 <p class="font-semibold text-slate-800">{{ c.nombre }}</p>
                                 <p class="text-xs text-slate-500">
@@ -128,6 +129,7 @@
                         </li>
                     {% endfor %}
                 </ul>
+                <p id="sin-resultados-categorias" class="hidden text-center text-sm text-slate-500 py-10">No hay ninguna categoría con ese texto.</p>
             {% else %}
                 <div class="text-center py-12 px-6">
                     <p class="font-semibold text-slate-700">Todavía no hay categorías</p>
@@ -145,5 +147,6 @@
         </div>
     </footer>
 
+    <script src="{% static 'inventario/js/buscador.js' %}"></script>
 </body>
 </html>
