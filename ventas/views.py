@@ -1,3 +1,4 @@
+import unicodedata
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from functools import wraps
@@ -5,6 +6,8 @@ from functools import wraps
 from django.contrib import messages
 from django.db import IntegrityError, transaction
 from django.db.models import Count, F, Sum
+from django.db.models.functions import TruncMonth
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import formats, timezone
 from django.views.decorators.http import require_POST
@@ -12,7 +15,7 @@ from django.views.decorators.http import require_POST
 from accounts.decorators import rol_requerido
 from accounts.models import Rol
 from inventario.models import Categoria, Producto
-from .models import Caja, DetalleVenta, Devolucion, Venta
+from .models import Caja, DetalleVenta, Devolucion, RegistroBaja, Venta
 
 
 # ---------------------------------------------------------------
@@ -487,16 +490,49 @@ def destino_de_la_unidad(motivo, producto, reutilizable):
     return Devolucion.DESTINO_PERDIDA
 
 
+def normalizar(texto):
+    """Para buscar sin importar mayúsculas ni tildes: 'Fríjol' = 'frijol'."""
+    sin_tildes = unicodedata.normalize('NFD', texto)
+    return ''.join(c for c in sin_tildes if unicodedata.category(c) != 'Mn').casefold()
+
+
+def venta_coincide(venta, palabras):
+    """
+    Una venta coincide si cada palabra buscada está en su vendedor, su forma de pago o sus productos,
+    o si es exactamente su número (se puede escribir 25 o #25).
+    """
+    base = normalizar(' '.join([
+        venta.vendedor.username,
+        venta.get_metodo_pago_display(),
+        *(detalle.producto.nombre for detalle in venta.detalles.all()),
+    ]))
+    for palabra in palabras:
+        palabra = palabra.lstrip('#')
+        if not ((palabra.isdigit() and palabra == str(venta.id)) or palabra in base):
+            return False
+    return True
+
+
 @rol_requerido(Rol.VENDEDOR)
 @caja_requerida
 def devoluciones(request):
     # lista de ventas confirmadas, para elegir de cuál se devuelve un producto
-    ventas = Venta.objects.select_related('vendedor').prefetch_related('detalles__producto')
-    busqueda = request.GET.get('q', '').strip().lstrip('#')
+    ventas = (Venta.objects.select_related('vendedor').prefetch_related('detalles__producto')
+              .order_by('-fecha'))
+    busqueda = request.GET.get('q', '').strip()
     if busqueda:
-        ventas = ventas.filter(id=busqueda) if busqueda.isdigit() else ventas.none()
+        palabras = normalizar(busqueda).split()
+        encontradas = []
+        for venta in ventas[:500]:                   # se busca entre las 500 ventas más recientes
+            if venta_coincide(venta, palabras):
+                encontradas.append(venta)
+                if len(encontradas) == 50:
+                    break
+        ventas = encontradas
+    else:
+        ventas = ventas[:50]
     return render(request, 'devoluciones_lista.html', {
-        'ventas': ventas[:50],
+        'ventas': ventas,
         'busqueda': request.GET.get('q', ''),
         'caja': caja_abierta(request.user),
     })
@@ -907,3 +943,260 @@ def reporte_ventas(request):
         'menos_vendido': menos_vendido,
         'metodos': metodos,
     })
+
+
+# ---------------------------------------------------------------
+# HU21: eliminar historial de ventas antiguo (solo administrador)
+# ---------------------------------------------------------------
+
+def rango_del_mes(anio, mes):
+    """Devuelve (primer día, primer día del mes siguiente, y esos dos días como fecha y hora con zona)."""
+    inicio = date(anio, mes, 1)
+    _, fin = rango_del_periodo('mes', inicio)
+    zona = timezone.get_current_timezone()
+    return inicio, fin, datetime.combine(inicio, time.min, tzinfo=zona), datetime.combine(fin, time.min, tzinfo=zona)
+
+
+def motivo_de_bloqueo(inicio, desde, hasta):
+    """
+    21D: dice por qué NO se puede eliminar ese mes, o devuelve None si se puede.
+    Se protege lo que todavía está en uso: el mes actual (o uno futuro) y cualquier venta
+    o devolución que pertenezca a una caja que sigue abierta, porque su efectivo esperado
+    se calcula con ellas.
+    """
+    if inicio >= timezone.localdate().replace(day=1):
+        return 'Es el mes actual (o uno futuro) y todavía está en uso.'
+    if Venta.objects.filter(fecha__gte=desde, fecha__lt=hasta, caja__abierta=True).exists():
+        return 'Tiene ventas de una caja que sigue abierta.'
+    if Devolucion.objects.filter(detalle__venta__fecha__gte=desde, detalle__venta__fecha__lt=hasta,
+                                 caja__abierta=True).exists():
+        return 'Tiene devoluciones registradas en una caja que sigue abierta.'
+    return None
+
+
+def resumen_del_mes(desde, hasta):
+    """Lo que se eliminaría de ese mes, para mostrarlo antes de confirmar."""
+    ventas = Venta.objects.filter(fecha__gte=desde, fecha__lt=hasta).aggregate(n=Count('id'), suma=Sum('total'))
+    return {
+        'ventas': ventas['n'],
+        'total': ventas['suma'] or Decimal('0'),
+        'lineas': DetalleVenta.objects.filter(venta__fecha__gte=desde, venta__fecha__lt=hasta).count(),
+        'devoluciones': Devolucion.objects.filter(detalle__venta__fecha__gte=desde,
+                                                  detalle__venta__fecha__lt=hasta).count(),
+    }
+
+
+@rol_requerido(Rol.ADMINISTRADOR)
+def eliminar_historial(request):
+    # los meses que tienen ventas, del más reciente al más antiguo
+    filas = (Venta.objects.annotate(mes=TruncMonth('fecha')).order_by()
+             .values('mes').annotate(n=Count('id'), suma=Sum('total')).order_by('-mes'))
+    meses = []
+    for fila in filas:
+        inicio = fila['mes'].date()
+        _, _, desde, hasta = rango_del_mes(inicio.year, inicio.month)
+        meses.append({
+            'inicio': inicio,
+            'ventas': fila['n'],
+            'total': fila['suma'],
+            'bloqueo': motivo_de_bloqueo(inicio, desde, hasta),
+        })
+    return render(request, 'eliminar_historial.html', {'meses': meses})
+
+
+@rol_requerido(Rol.ADMINISTRADOR)
+def confirmar_eliminar_historial(request, anio, mes):
+    if not (2000 <= anio <= 2100 and 1 <= mes <= 12):
+        raise Http404
+    inicio, fin, desde, hasta = rango_del_mes(anio, mes)
+    nombre_mes = formats.date_format(inicio, 'F \\d\\e Y')
+
+    bloqueo = motivo_de_bloqueo(inicio, desde, hasta)
+    if bloqueo:
+        messages.error(request, f'No se puede eliminar el historial de {nombre_mes}: {bloqueo}')
+        return redirect('eliminar_historial')
+
+    resumen = resumen_del_mes(desde, hasta)
+    if resumen['ventas'] == 0:
+        messages.warning(request, f'{nombre_mes.capitalize()} no tiene ventas para eliminar.')
+        return redirect('eliminar_historial')
+
+    if request.method == 'POST':
+        # 21C: solo se elimina si se contestó "Sí"; con cualquier otra respuesta no se toca nada
+        if request.POST.get('confirmacion') != 'si':
+            messages.warning(request, 'No se eliminó nada.')
+            return redirect('eliminar_historial')
+
+        # 21B: las ventas desaparecen, así que dejan de verse en el historial y en los reportes
+        with transaction.atomic():
+            bloqueo = motivo_de_bloqueo(inicio, desde, hasta)     # se revisa otra vez, por si cambió
+            if bloqueo:
+                messages.error(request, f'No se puede eliminar el historial de {nombre_mes}: {bloqueo}')
+                return redirect('eliminar_historial')
+            resumen = resumen_del_mes(desde, hasta)
+            # el orden importa: las devoluciones protegen a las líneas de venta, así que van primero.
+            # Al borrar las ventas se borran sus líneas. El inventario y las cajas no se tocan.
+            Devolucion.objects.filter(detalle__venta__fecha__gte=desde, detalle__venta__fecha__lt=hasta).delete()
+            Venta.objects.filter(fecha__gte=desde, fecha__lt=hasta).delete()
+
+        messages.success(
+            request,
+            f'Se eliminó el historial de {nombre_mes}: {resumen["ventas"]} venta{"s" if resumen["ventas"] != 1 else ""}, '
+            f'{resumen["lineas"]} línea{"s" if resumen["lineas"] != 1 else ""} de venta y '
+            f'{resumen["devoluciones"]} devolución{"es" if resumen["devoluciones"] != 1 else ""}. '
+            f'Los cierres de caja se conservaron.'
+        )
+        return redirect('eliminar_historial')
+
+    return render(request, 'confirmar_eliminar_historial.html', {
+        'inicio': inicio,
+        'anio': anio,
+        'mes': mes,
+        'resumen': resumen,
+    })
+
+
+# ---------------------------------------------------------------
+# HU25: productos para cambio y pérdidas (administrador o vendedor)
+# ---------------------------------------------------------------
+
+PERSONAL = (Rol.ADMINISTRADOR, Rol.VENDEDOR)
+MOTIVOS_DE_BAJA = [
+    (Devolucion.MOTIVO_VENCIDO, 'Producto vencido'),
+    (Devolucion.MOTIVO_DEFECTUOSO, 'Defectuoso o daño de fábrica'),
+    (Devolucion.MOTIVO_VICIO_OCULTO, 'Vicio oculto o daño no visible'),
+    (Devolucion.MOTIVO_OTRO, 'Otro'),
+]
+
+
+def sincronizar_bajas_de_devoluciones():
+    """
+    25A: toda devolución cuya unidad no volvió al inventario (quedó "para cambio" o como pérdida)
+    aparece sola en esta lista. Es seguro repetirla: cada devolución genera una sola baja.
+    """
+    nuevas = (Devolucion.objects.filter(destino__in=[Devolucion.DESTINO_CAMBIO, Devolucion.DESTINO_PERDIDA],
+                                        baja__isnull=True)
+              .select_related('detalle__producto', 'vendedor'))
+    for dev in nuevas:
+        estado = (RegistroBaja.ESTADO_PENDIENTE if dev.destino == Devolucion.DESTINO_CAMBIO
+                  else RegistroBaja.ESTADO_PERDIDA)
+        baja, creada = RegistroBaja.objects.get_or_create(devolucion=dev, defaults={
+            'producto': dev.detalle.producto, 'cantidad': dev.cantidad, 'motivo': dev.motivo,
+            'detalle_motivo': dev.detalle_motivo, 'estado': estado,
+            'origen': RegistroBaja.ORIGEN_DEVOLUCION, 'registrada_por': dev.vendedor,
+        })
+        if creada:
+            RegistroBaja.objects.filter(pk=baja.pk).update(fecha=dev.fecha)    # conserva la fecha de la devolución
+
+
+def validar_cantidad_baja(producto, texto):
+    """Devuelve (error, cantidad). Nunca se da de baja más de lo que hay en el inventario."""
+    try:
+        cantidad = Decimal(texto.strip())
+    except InvalidOperation:
+        return 'La cantidad debe ser un número.', None
+    if not cantidad.is_finite() or cantidad <= 0:
+        return 'La cantidad debe ser un número mayor que 0.', None
+    if cantidad.as_tuple().exponent < -3:
+        return 'La cantidad puede tener máximo 3 decimales.', None
+    if not producto.categoria.es_peso_variable and cantidad != cantidad.to_integral_value():
+        return 'Este producto se maneja por unidades: ingresa un número entero.', None
+    if cantidad > producto.stock:
+        return (f'Solo hay {formats.localize(producto.stock.normalize())} {unidad_corta(producto)} de '
+                f'"{producto.nombre}" en el inventario.'), None
+    return None, cantidad
+
+
+@rol_requerido(*PERSONAL)
+def lista_bajas(request):
+    sincronizar_bajas_de_devoluciones()                                                     # 25A
+
+    estado = request.GET.get('estado', '')
+    bajas = RegistroBaja.objects.select_related(
+        'producto__categoria', 'registrada_por', 'cambiada_por', 'devolucion__detalle')
+    if estado in dict(RegistroBaja.ESTADO_CHOICES):                                         # 25F
+        bajas = bajas.filter(estado=estado)
+
+    conteos = {fila['estado']: fila['n']
+               for fila in RegistroBaja.objects.order_by().values('estado').annotate(n=Count('id'))}
+    return render(request, 'bajas_lista.html', {
+        'filas': [{'baja': b, 'unidad': unidad_corta(b.producto)} for b in bajas],
+        'estado': estado,
+        'total': sum(conteos.values()),
+        'pendientes': conteos.get(RegistroBaja.ESTADO_PENDIENTE, 0),
+        'cambiadas': conteos.get(RegistroBaja.ESTADO_CAMBIADO, 0),
+        'perdidas': conteos.get(RegistroBaja.ESTADO_PERDIDA, 0),
+    })
+
+
+@rol_requerido(*PERSONAL)
+def registrar_baja(request):
+    errors = []
+    datos = {}
+
+    if request.method == 'POST':
+        datos = request.POST
+        producto_id = request.POST.get('producto', '')
+        motivo = request.POST.get('motivo', '')
+        detalle = request.POST.get('detalle_motivo', '').strip()
+
+        if not producto_id.isdigit() or not Producto.objects.filter(id=producto_id, activo=True).exists():
+            errors.append('Elige el producto.')
+        if motivo not in dict(MOTIVOS_DE_BAJA):
+            errors.append('Elige el motivo.')
+        elif motivo == Devolucion.MOTIVO_OTRO and not detalle:
+            errors.append('Cuando el motivo es "Otro", explica qué pasó.')
+        if len(detalle) > 300:
+            errors.append('La explicación no puede tener más de 300 caracteres.')
+
+        if not errors:
+            with transaction.atomic():
+                # se bloquea el producto para revisar y descontar el stock sin que otro lo cambie
+                producto = Producto.objects.select_for_update().select_related('categoria').get(id=producto_id)
+                error, cantidad = validar_cantidad_baja(producto, request.POST.get('cantidad', ''))
+                if error:
+                    errors.append(error)
+                else:
+                    # 25B: sale del inventario disponible
+                    Producto.objects.filter(id=producto.id).update(stock=F('stock') - cantidad)
+                    # 25C y 25E: si el proveedor recibe cambios queda pendiente; si no, es pérdida
+                    estado = (RegistroBaja.ESTADO_PENDIENTE if producto.recibe_cambio
+                              else RegistroBaja.ESTADO_PERDIDA)
+                    RegistroBaja.objects.create(
+                        producto=producto, cantidad=cantidad, motivo=motivo, detalle_motivo=detalle,
+                        estado=estado, origen=RegistroBaja.ORIGEN_INVENTARIO, registrada_por=request.user)
+                    queda = ('Quedó pendiente de cambio con el proveedor.'
+                             if estado == RegistroBaja.ESTADO_PENDIENTE
+                             else 'Este producto no recibe cambio, así que se registró como pérdida.')
+                    messages.success(
+                        request,
+                        f'Baja registrada: {formats.localize(cantidad.normalize())} {unidad_corta(producto)} '
+                        f'de "{producto.nombre}" salieron del inventario. {queda}')
+                    return redirect('lista_bajas')
+
+    productos = [
+        {'id': p.id, 'nombre': p.nombre, 'unidad': unidad_corta(p), 'stock': p.stock, 'recibe_cambio': p.recibe_cambio}
+        for p in Producto.objects.filter(activo=True, stock__gt=0).select_related('categoria')
+    ]
+    return render(request, 'baja_form.html', {
+        'productos': productos, 'motivos': MOTIVOS_DE_BAJA, 'errors': errors, 'datos': datos,
+    })
+
+
+@rol_requerido(*PERSONAL)
+@require_POST
+def marcar_baja_cambiada(request, baja_id):
+    with transaction.atomic():
+        baja = get_object_or_404(RegistroBaja.objects.select_for_update(), id=baja_id)
+        if baja.estado != RegistroBaja.ESTADO_PENDIENTE:
+            messages.error(request, 'Esta baja no está pendiente de cambio.')
+        else:
+            baja.estado = RegistroBaja.ESTADO_CAMBIADO                                      # 25D
+            baja.cambiada_en = timezone.now()
+            baja.cambiada_por = request.user
+            baja.save(update_fields=['estado', 'cambiada_en', 'cambiada_por'])
+            messages.success(
+                request,
+                'Marcada como cambiada. Si el proveedor te entregó unidades nuevas, ingrésalas '
+                'en una recepción de mercancía.')
+    return redirect('lista_bajas')

@@ -1,21 +1,21 @@
-{% load static %}
 <!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Registrar Producto - Sistema de Ventas</title>
+    <title>Productos para cambio y pérdidas - Sistema de Ventas</title>
     <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body class="min-h-screen flex flex-col bg-slate-100 text-slate-800 antialiased">
+<body class="min-h-screen flex flex-col bg-slate-100 text-slate-800 antialiased font-sans">
 
-    <!-- Header Principal -->
+    <!-- Header Principal (Idéntico al de tu otro archivo) -->
     <header class="bg-slate-900 text-white shadow-md sticky top-0 z-50">
         <div class="container mx-auto px-4 py-3 flex items-center justify-between">
             <!-- Logo -->
             <div class="flex items-center gap-3">
                 <div class="bg-white/10 rounded-lg p-1.5 backdrop-blur-sm">
-                    <img src="{% static 'inventario/img/icono.png' %}" alt="Icono" class="w-8 h-8 md:w-10 md:h-10 rounded-md object-contain">
+                    <!-- Placeholder para el icono real -->
+                    <div class="w-8 h-8 md:w-10 md:h-10 bg-indigo-500 rounded-md flex items-center justify-center text-xs font-bold">Icon</div>
                 </div>
                 <div>
                     <h1 class="text-lg md:text-xl font-bold tracking-wide leading-tight">Sistema de Ventas</h1>
@@ -24,260 +24,112 @@
             </div>
 
             <!-- Perfil / Volver -->
-            <div class="flex items-center gap-3">
-                <a href="{% url 'lista_productos' %}" class="text-sm font-medium text-slate-300 hover:text-white transition-colors hidden sm:inline-flex items-center gap-1.5">
+            <div class="flex items-center gap-4">
+                <a href="#" class="text-sm font-medium text-slate-300 hover:text-white transition-colors hidden sm:inline-flex items-center gap-1.5">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
                     </svg>
-                    Volver a productos
+                    Volver al inicio
                 </a>
                 <div class="w-9 h-9 rounded-full bg-indigo-600 flex items-center justify-center text-sm font-bold shadow-inner">
-                    {{ user.username|first|upper }}
+                    M
                 </div>
             </div>
         </div>
     </header>
 
-    <!-- Main -->
-    <main class="flex-1 container mx-auto px-4 py-8 flex items-center justify-center">
-        <div class="w-full max-w-2xl">
-
-            <!-- Card -->
-            <div class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200 p-6 md:p-10">
-
-                <!-- Cabecera de la sección -->
-                <div class="flex items-center gap-3 mb-8 border-b border-slate-100 pb-5">
-                    <div class="bg-emerald-100 p-3 rounded-xl text-emerald-600 flex-shrink-0">
-                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v3m0 0v3m0-3h3m-3 0H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z"/>
+    <!-- Main Content -->
+    <main class="flex-1 container mx-auto px-4 py-10 flex flex-col items-center">
+        
+        <!-- Contenedor Principal (Ancho máximo similar a la captura) -->
+        <div class="w-full max-w-4xl">
+            
+            <!-- Título de la página y Botón Volver -->
+            <div class="flex items-start justify-between mb-8">
+                <div class="flex items-center gap-4">
+                    <!-- Icono de la caja -->
+                    <div class="bg-indigo-100 p-3 rounded-2xl text-indigo-500 flex-shrink-0">
+                        <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
                         </svg>
                     </div>
-                    <div class="flex-1">
-                        <h1 class="text-2xl md:text-3xl font-bold text-slate-900">
-                            Nuevo Producto
-                        </h1>
-                        <p class="text-sm text-slate-500 mt-0.5">
-                            Completa los campos para registrar un producto
-                        </p>
+                    <div>
+                        <h2 class="text-2xl font-bold text-slate-800">Productos para cambio y pérdidas</h2>
+                        <p class="text-sm text-slate-500 mt-1">Unidades que no se pueden vender</p>
                     </div>
-                    <a href="{% url 'lista_productos' %}"
-                       class="inline-flex items-center gap-2 px-4 py-2 bg-slate-100 text-slate-600 text-sm font-medium rounded-xl border border-slate-200 hover:bg-slate-200 hover:text-slate-800 transition-colors">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
-                        </svg>
-                        <span class="hidden sm:inline">Volver</span>
-                    </a>
+                </div>
+                
+                <a href="#" class="inline-flex items-center gap-2 px-4 py-2 bg-white text-slate-600 text-sm font-medium rounded-xl border border-slate-200 hover:bg-slate-50 transition-colors shadow-sm">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+                    </svg>
+                    Volver
+                </a>
+            </div>
+
+            <!-- Barra de Filtros y Botón de Acción -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+                
+                <!-- Sistema de Pestañas (Tabs) -->
+                <div class="flex items-center bg-white border border-slate-200 rounded-xl p-1 shadow-sm overflow-x-auto">
+                    <button class="px-5 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium transition-colors whitespace-nowrap">
+                        Todas (0)
+                    </button>
+                    <button class="px-5 py-2 rounded-lg text-slate-600 hover:text-slate-800 hover:bg-slate-50 text-sm font-medium transition-colors whitespace-nowrap">
+                        Pendientes (0)
+                    </button>
+                    <button class="px-5 py-2 rounded-lg text-slate-600 hover:text-slate-800 hover:bg-slate-50 text-sm font-medium transition-colors whitespace-nowrap">
+                        Cambiadas (0)
+                    </button>
+                    <button class="px-5 py-2 rounded-lg text-slate-600 hover:text-slate-800 hover:bg-slate-50 text-sm font-medium transition-colors whitespace-nowrap">
+                        Pérdidas (0)
+                    </button>
                 </div>
 
-                <!-- Mensajes -->
-                {% if messages %}
-                    <div class="mb-6 space-y-2">
-                        {% for message in messages %}
-                            <div class="flex items-start gap-2 border-l-4 rounded-md px-4 py-3 text-sm
-                                {% if message.tags == 'success' %} bg-green-50 border-green-500 text-green-700
-                                {% else %} bg-red-50 border-red-500 text-red-700 {% endif %}">
-                                <svg class="w-5 h-5 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    {% if message.tags == 'success' %}
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                                    {% else %}
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M12 3a9 9 0 100 18 9 9 0 000-18z"/>
-                                    {% endif %}
-                                </svg>
-                                <span>{{ message }}</span>
-                            </div>
-                        {% endfor %}
-                    </div>
-                {% endif %}
-
-                <!-- Errores -->
-                {% if errors %}
-                    <div class="mb-6 flex items-start gap-2 bg-red-50 border-l-4 border-red-500 text-red-700 text-sm rounded-md px-4 py-3">
-                        <svg class="w-5 h-5 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M12 3a9 9 0 100 18 9 9 0 000-18z"/>
-                        </svg>
-                        <ul class="space-y-1">
-                            {% for error in errors %}
-                                <li>{{ error }}</li>
-                            {% endfor %}
-                        </ul>
-                    </div>
-                {% endif %}
-
-                <!-- Formulario -->
-                <form method="POST" class="space-y-6">
-                    {% csrf_token %}
-
-                    <!-- Nombre -->
-                    <div>
-                        <label for="id_nombre" class="flex items-center gap-2 text-sm font-semibold text-slate-700 mb-1.5">
-                            <svg class="w-4 h-4 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/>
-                            </svg>
-                            Nombre del producto
-                        </label>
-                        <input
-                            type="text"
-                            name="nombre"
-                            id="id_nombre"
-                            value="{{ datos.nombre }}"
-                            required
-                            placeholder="Ej: Papa pastusa"
-                            class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all"
-                        >
-                    </div>
-
-                    <!-- Categoría -->
-                    <div>
-                        <label for="id_categoria" class="flex items-center gap-2 text-sm font-semibold text-slate-700 mb-1.5">
-                            <svg class="w-4 h-4 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>
-                            </svg>
-                            Categoría
-                        </label>
-                        <select
-                            name="categoria"
-                            id="id_categoria"
-                            required
-                            class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all">
-                            <option value="">Seleccione la categoría...</option>
-                            {% for c in categorias %}
-                                <option value="{{ c.id }}"
-                                        data-peso="{% if c.es_peso_variable %}1{% endif %}"
-                                        {% if datos.categoria == c.id|stringformat:"s" %}selected{% endif %}>
-                                    {{ c.nombre }}
-                                </option>
-                            {% endfor %}
-                        </select>
-                    </div>
-
-                    <!-- Unidad base (solo si la categoría se vende por peso) -->
-                    <div id="bloque-unidad">
-                        <label for="id_unidad_base" class="flex items-center gap-2 text-sm font-semibold text-slate-700 mb-1.5">
-                            <svg class="w-4 h-4 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3"/>
-                            </svg>
-                            Unidad base de inventario
-                        </label>
-                        <select
-                            name="unidad_base"
-                            id="id_unidad_base"
-                            class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all">
-                            <option value="">Seleccione la unidad...</option>
-                            <option value="KILO" {% if datos.unidad_base == "KILO" %}selected{% endif %}>Kilo</option>
-                            <option value="GRAMO" {% if datos.unidad_base == "GRAMO" %}selected{% endif %}>Gramo</option>
-                        </select>
-                    </div>
-
-                    <!-- Precio -->
-                    <div>
-                        <label for="id_precio" class="flex items-center gap-2 text-sm font-semibold text-slate-700 mb-1.5">
-                            <svg class="w-4 h-4 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                            </svg>
-                            <span id="texto-precio">Precio por unidad</span>
-                        </label>
-                        <input
-                            type="number"
-                            name="precio"
-                            id="id_precio"
-                            value="{{ datos.precio }}"
-                            step="0.01"
-                            min="0"
-                            required
-                            placeholder="Ej: 3500"
-                            class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all"
-                        >
-                    </div>
-
-                    <!-- Stock mínimo -->
-                    <div>
-                        <label for="id_stock_minimo" class="flex items-center gap-2 text-sm font-semibold text-slate-700 mb-1.5">
-                            <svg class="w-4 h-4 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
-                            </svg>
-                            Stock mínimo (alerta)
-                        </label>
-                        <input
-                            type="number"
-                            name="stock_minimo"
-                            id="id_stock_minimo"
-                            value="{{ datos.stock_minimo }}"
-                            step="0.001"
-                            min="0"
-                            class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all"
-                        >
-                        <p class="text-xs text-slate-400 mt-1.5">
-                            Cuando el stock baje de esta cantidad, el producto aparecerá en las alertas. Si lo dejas vacío, queda en 0.
-                        </p>
-                    </div>
-
-                    <!-- HU17: ¿el proveedor recibe cambios? -->
-                    <div>
-                        <label for="id_recibe_cambio" class="flex items-start gap-3 p-4 bg-slate-50 border border-slate-200 rounded-xl cursor-pointer hover:bg-slate-100 transition-colors">
-                            <input
-                                type="checkbox"
-                                name="recibe_cambio"
-                                id="id_recibe_cambio"
-                                {% if datos.recibe_cambio %}checked{% endif %}
-                                class="mt-0.5 w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
-                            >
-                            <span>
-                                <span class="block text-sm font-semibold text-slate-700">El proveedor recibe cambios</span>
-                                <span class="block text-xs text-slate-400 mt-0.5">
-                                    Márcalo en productos que el proveedor cambia si llegan vencidos o defectuosos (por ejemplo, los yogures).
-                                    Si no lo marcas, una devolución por vencido o daño se registra como pérdida.
-                                </span>
-                            </span>
-                        </label>
-                    </div>
-
-                    <!-- Botones -->
-                    <div class="pt-4 flex flex-col sm:flex-row items-center gap-3 border-t border-slate-100">
-                        <button type="submit"
-                                class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white text-sm font-semibold rounded-xl shadow-sm hover:shadow-md transition-all focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
-                            </svg>
-                            Guardar producto
-                        </button>
-
-                        <a href="{% url 'lista_productos' %}"
-                           class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 bg-white text-slate-600 text-sm font-medium rounded-xl hover:bg-slate-50 transition-colors border border-slate-200">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-                            </svg>
-                            Cancelar
-                        </a>
-                    </div>
-                </form>
-
+                <!-- Botón Registrar -->
+                <button class="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl shadow-sm transition-colors whitespace-nowrap">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+                    </svg>
+                    Registrar baja
+                </button>
             </div>
+
+            <!-- Tarjeta Principal (Card) -->
+            <div class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200 overflow-hidden">
+                
+                <!-- Cabecera de la Tarjeta -->
+                <div class="p-6 md:p-8 border-b border-slate-100">
+                    <h3 class="text-lg font-bold text-slate-800">Productos para cambio y pérdidas</h3>
+                    <p class="text-sm text-slate-500 mt-1">
+                        Aquí aparecen solas las devoluciones que no volvieron al inventario, y las bajas que se registran a mano.
+                    </p>
+                </div>
+
+                <!-- Estado Vacío (Empty State) -->
+                <div class="p-12 md:p-16 flex flex-col items-center justify-center text-center">
+                    <!-- Icono (opcional, la captura no lo tiene muy marcado, pero queda bien) -->
+                    <div class="bg-slate-50 p-4 rounded-full mb-4">
+                        <svg class="w-10 h-10 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                        </svg>
+                    </div>
+                    <h4 class="text-base font-semibold text-slate-700 mb-1">No hay registros todavía</h4>
+                    <p class="text-sm text-slate-500">
+                        Registra una baja si encuentras un producto vencido o dañado en el inventario.
+                    </p>
+                </div>
+            </div>
+
         </div>
     </main>
 
-    <!-- Footer unificado -->
+    <!-- Footer -->
     <footer class="bg-white border-t border-slate-200 py-4 mt-auto">
         <div class="container mx-auto px-4 text-center text-sm text-slate-500">
-            <p>Proyecto ADSO · SENA &copy; {% now "Y" %}</p>
+            <p>Proyecto ADSO · SENA &copy; 2026</p>
         </div>
     </footer>
-
-    <script>
-        // Muestra "Unidad base" solo cuando la categoría elegida se vende por peso
-        const selectCategoria = document.getElementById('id_categoria');
-        const bloqueUnidad = document.getElementById('bloque-unidad');
-        const textoPrecio = document.getElementById('texto-precio');
-
-        function actualizarCampos() {
-            const opcion = selectCategoria.options[selectCategoria.selectedIndex];
-            const esPeso = opcion.dataset.peso === '1';
-            bloqueUnidad.classList.toggle('hidden', !esPeso);
-            textoPrecio.textContent = esPeso ? 'Precio por unidad base (ej. por kilo)' : 'Precio por unidad';
-        }
-
-        selectCategoria.addEventListener('change', actualizarCampos);
-        actualizarCampos();
-    </script>
 
 </body>
 </html>

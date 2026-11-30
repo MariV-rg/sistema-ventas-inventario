@@ -100,8 +100,9 @@
 
         <!-- Tabla -->
         <div class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200 overflow-hidden">
+            {% include '_buscador.html' with objetivo='#tabla-productos' placeholder='Buscar producto por nombre o categoría...' vacio='#sin-resultados-productos' %}
             <div class="overflow-x-auto">
-                <table class="w-full text-sm text-left">
+                <table id="tabla-productos" class="w-full text-sm text-left">
                     <thead class="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider border-b border-slate-200">
                         <tr>
                             <th class="px-5 py-4 font-semibold">Nombre</th>
@@ -116,7 +117,7 @@
                         {% for grupo in grupos %}
 
                             <!-- Fila de categoría (agrupador) -->
-                            <tr class="bg-indigo-50/60">
+                            <tr class="bg-indigo-50/60" data-grupo="{{ forloop.counter }}">
                                 <td colspan="6" class="px-5 py-2.5">
                                     <div class="flex items-center gap-2">
                                         <span class="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>
@@ -131,7 +132,7 @@
                             </tr>
 
                             {% for p in grupo.productos %}
-                                <tr class="hover:bg-slate-50/70 transition-colors">
+                                <tr class="hover:bg-slate-50/70 transition-colors" data-fila data-en-grupo="{{ forloop.parentloop.counter }}" data-extra="{{ grupo.categoria }}">
                                     <td class="px-5 py-3.5">
                                         <p class="font-semibold text-slate-800">{{ p.nombre }}</p>
                                     </td>
@@ -216,6 +217,7 @@
                         {% endfor %}
                     </tbody>
                 </table>
+                <p id="sin-resultados-productos" class="hidden text-center text-sm text-slate-500 py-10">No se encontró ningún producto con ese texto.</p>
             </div>
         </div>
 
@@ -228,5 +230,6 @@
         </div>
     </footer>
 
+    <script src="{% static 'inventario/js/buscador.js' %}"></script>
 </body>
 </html>

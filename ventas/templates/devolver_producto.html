@@ -207,6 +207,7 @@
                     <div id="bloque-cambio" class="hidden rounded-xl bg-slate-50 ring-1 ring-slate-200 p-4 space-y-3">
                         <div>
                             <label for="id_producto_entregado" class="block text-sm font-semibold text-slate-700 mb-1.5">¿Qué producto se entrega?</label>
+                            {% include '_filtro_select.html' with objetivo='#id_producto_entregado' placeholder='Escribe para buscar el producto...' %}
                             <select name="producto_entregado" id="id_producto_entregado" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all">
                                 <option value="">Elige un producto...</option>
                                 {% for p in productos_cambio %}
@@ -297,5 +298,6 @@
         </div>
     </footer>
 
+    <script src="{% static 'inventario/js/buscador.js' %}"></script>
 </body>
 </html>
