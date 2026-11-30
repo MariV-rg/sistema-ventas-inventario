@@ -101,9 +101,10 @@
             </div>
 
             {% if recepciones %}
-                <ul class="divide-y divide-slate-100">
+                {% include '_buscador.html' with objetivo='#lista-recepciones' placeholder='Buscar por proveedor, factura o quién la registró...' vacio='#sin-resultados-recepciones' %}
+                <ul id="lista-recepciones" class="divide-y divide-slate-100">
                     {% for r in recepciones %}
-                        <li class="px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                        <li class="px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3" data-fila>
                             <div class="sm:w-1/2">
                                 <p class="font-semibold text-slate-800">{{ r.proveedor }} <span class="font-normal text-slate-500">· factura {{ r.numero_factura }}</span></p>
                                 <p class="text-xs text-slate-500">{{ r.fecha|date:"d/m/Y" }} · registrada por {{ r.registrada_por.username }}</p>
@@ -126,6 +127,7 @@
                         </li>
                     {% endfor %}
                 </ul>
+                <p id="sin-resultados-recepciones" class="hidden text-center text-sm text-slate-500 py-10">No hay ninguna recepción con ese texto.</p>
             {% else %}
                 <div class="text-center py-12 px-6">
                     <p class="font-semibold text-slate-700">No hay recepciones {% if estado %}en este filtro{% else %}registradas{% endif %}</p>
@@ -150,5 +152,6 @@
         });
     </script>
 
+    <script src="{% static 'inventario/js/buscador.js' %}"></script>
 </body>
 </html>

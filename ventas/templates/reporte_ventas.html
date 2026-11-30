@@ -202,8 +202,9 @@
                         <h3 class="font-semibold text-slate-800">Ventas por producto</h3>
                         <p class="text-xs text-slate-500 mt-0.5">De mayor a menor valor vendido</p>
                     </div>
+                    {% include '_buscador.html' with objetivo='#tabla-ranking' placeholder='Buscar un producto...' vacio='#sin-resultados-ranking' %}
                     <div class="overflow-x-auto">
-                        <table class="w-full text-sm text-left min-w-[520px]">
+                        <table id="tabla-ranking" class="w-full text-sm text-left min-w-[520px]">
                             <thead class="text-slate-500 text-xs uppercase tracking-wider border-b border-slate-200 bg-slate-50">
                                 <tr>
                                     <th class="py-3 px-4 font-semibold w-10">#</th>
@@ -214,7 +215,7 @@
                             </thead>
                             <tbody class="divide-y divide-slate-100">
                                 {% for r in ranking %}
-                                    <tr class="hover:bg-slate-50/70 transition-colors">
+                                    <tr class="hover:bg-slate-50/70 transition-colors" data-fila>
                                         <td class="py-3 px-4 text-slate-400">{{ forloop.counter }}</td>
                                         <td class="py-3 px-4">
                                             <p class="font-semibold text-slate-800">{{ r.nombre }}</p>
@@ -228,6 +229,7 @@
                                 {% endfor %}
                             </tbody>
                         </table>
+                        <p id="sin-resultados-ranking" class="hidden text-center text-sm text-slate-500 py-10">No hay ningún producto con ese texto.</p>
                     </div>
                 </section>
 
@@ -275,5 +277,6 @@
         </div>
     </footer>
 
+    <script src="{% static 'inventario/js/buscador.js' %}"></script>
 </body>
 </html>

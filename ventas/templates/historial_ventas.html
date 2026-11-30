@@ -216,8 +216,9 @@
         <!-- Lista de transacciones -->
         <section class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200 overflow-hidden">
             {% if filas %}
+                {% include '_buscador.html' with objetivo='#tabla-historial' placeholder='Buscar por número, producto, vendedor o forma de pago...' vacio='#sin-resultados-historial' %}
                 <div class="overflow-x-auto">
-                    <table class="w-full text-sm text-left min-w-[780px]">
+                    <table id="tabla-historial" class="w-full text-sm text-left min-w-[780px]">
                         <thead class="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider border-b border-slate-200">
                             <tr>
                                 <th class="py-3.5 px-5 font-semibold">Venta</th>
@@ -231,7 +232,7 @@
                         </thead>
                         <tbody class="divide-y divide-slate-100">
                             {% for f in filas %}
-                                <tr class="align-top hover:bg-slate-50/70 transition-colors">
+                                <tr class="align-top hover:bg-slate-50/70 transition-colors" data-fila>
                                     <td class="py-3.5 px-5">
                                         <span class="font-bold text-slate-800 bg-slate-100 px-2 py-1 rounded-md text-xs">#{{ f.venta.id }}</span>
                                     </td>
@@ -271,6 +272,7 @@
                             {% endfor %}
                         </tbody>
                     </table>
+                    <p id="sin-resultados-historial" class="hidden text-center text-sm text-slate-500 py-10">No hay ventas con ese texto en este periodo.</p>
                 </div>
             {% else %}
                 {# 19B: no hay ventas en el periodo consultado #}
@@ -295,5 +297,6 @@
         </div>
     </footer>
 
+    <script src="{% static 'inventario/js/buscador.js' %}"></script>
 </body>
 </html>
