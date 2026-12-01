@@ -183,6 +183,22 @@
                 </div>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+
+            <!-- Recepción de mercancía (administrador y vendedor) -->
+            <a href="{% url 'lista_recepciones' %}" class="group bg-white rounded-2xl p-5 shadow-sm border border-blue-100 hover:border-blue-300 hover:shadow-md transition-all duration-200">
+                <div class="flex items-start gap-4">
+                    <div class="w-12 h-12 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center flex-shrink-0 group-hover:bg-blue-600 group-hover:text-white transition-colors duration-200">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h4 class="text-lg font-bold text-blue-900 group-hover:text-blue-700">Recepción de mercancía</h4>
+                        <p class="text-sm text-slate-500 mt-1 line-clamp-2">Ingresa los pedidos de los proveedores contra su factura.</p>
+                    </div>
+                </div>
+            </a>
+
                 {% if es_vendedor %}
             <a href="{% url 'abrir_caja' %}" class="group bg-white rounded-2xl p-5 shadow-sm border border-blue-100 hover:border-blue-300 hover:shadow-md transition-all duration-200">
                 <div class="flex items-start gap-4">

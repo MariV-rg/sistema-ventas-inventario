@@ -162,7 +162,7 @@
         <section class="mt-6 bg-white rounded-2xl shadow-sm ring-1 ring-slate-200 overflow-hidden">
             <div class="px-6 py-4 border-b border-slate-200 bg-slate-50">
                 <h3 class="font-semibold text-slate-800">Agregar un producto de la factura</h3>
-                <p class="text-xs text-slate-500 mt-0.5">Cada producto se agrega una sola vez por factura. Queda pendiente hasta que lo ingreses.</p>
+                <p class="text-xs text-slate-500 mt-0.5">Queda pendiente hasta que lo ingreses. Si el producto ya está en la factura, te avisaremos cuánto entró y te preguntaremos si quieres agregar más.</p>
             </div>
             {% if disponibles %}
                 <form method="post" action="{% url 'agregar_linea_recepcion' recepcion.id %}" class="px-6 py-5 flex flex-col sm:flex-row sm:items-end gap-3">
@@ -191,7 +191,7 @@
                     });
                 </script>
             {% else %}
-                <p class="px-6 py-5 text-sm text-slate-500">Todos los productos activos ya están en esta factura.</p>
+                <p class="px-6 py-5 text-sm text-slate-500">No hay productos activos para agregar.</p>
             {% endif %}
         </section>
 
