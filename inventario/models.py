@@ -119,10 +119,8 @@ class LineaRecepcion(models.Model):
 
     class Meta:
         ordering = ['id']
-        constraints = [
-            # un producto aparece una sola vez por factura: así no se duplican las unidades
-            models.UniqueConstraint(fields=['recepcion', 'producto'], name='linea_producto_unico_por_recepcion'),
-        ]
+        # Un producto puede tener varias líneas en la misma factura (por ejemplo, otro admin
+        # ingresa más unidades). Para no hacerlo por error, la vista pide confirmación antes.
 
     def __str__(self):
         return f'{self.cantidad} x {self.producto.nombre}'

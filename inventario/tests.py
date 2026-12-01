@@ -138,10 +138,35 @@ class RecepcionTests(TestCase):
         self.jabon.refresh_from_db()
         self.assertEqual(self.jabon.stock, Decimal('10'))          # agregar a la factura no toca el inventario
 
-    def test_un_producto_no_se_repite_en_la_misma_factura(self):
+    def test_si_el_producto_ya_esta_en_la_factura_se_pregunta_antes_de_agregar_mas(self):
+        # el caso de las 20 unidades: otro administrador intenta ingresar más con la misma factura
         recepcion = self.crear()
-        self.agregar(recepcion, self.jabon, '12')
-        self.agregar(recepcion, self.jabon, '5')
+        self.agregar(recepcion, self.jabon, '20')
+        self.ingresar(recepcion.lineas.get())
+        respuesta = self.agregar(recepcion, self.jabon, '21')
+        self.assertEqual(respuesta.status_code, 200)                           # muestra la confirmación, no redirige
+        self.assertTemplateUsed(respuesta, 'recepcion_confirmar_mas.html')
+        self.assertEqual(respuesta.context['ya_ingresado'], Decimal('20'))
+        self.assertEqual(recepcion.lineas.count(), 1)                          # todavía no se agregó nada
+
+    def test_al_confirmar_se_agrega_una_linea_nueva_y_las_unidades_se_suman(self):
+        recepcion = self.crear()
+        self.agregar(recepcion, self.jabon, '20')
+        self.ingresar(recepcion.lineas.get())
+        self.client.post(reverse('agregar_linea_recepcion', args=[recepcion.id]),
+                         {'producto': self.jabon.id, 'cantidad': '21', 'confirmar': '1'})
+        self.assertEqual(recepcion.lineas.count(), 2)
+        nueva = recepcion.lineas.filter(ingresada=False).get()
+        self.assertEqual(nueva.cantidad, Decimal('21'))
+        self.ingresar(nueva)
+        self.jabon.refresh_from_db()
+        self.assertEqual(self.jabon.stock, Decimal('51'))                      # 10 + 20 + 21
+
+    def test_cantidad_invalida_no_llega_a_la_confirmacion(self):
+        recepcion = self.crear()
+        self.agregar(recepcion, self.jabon, '20')
+        respuesta = self.agregar(recepcion, self.jabon, '-3')
+        self.assertEqual(respuesta.status_code, 302)
         self.assertEqual(recepcion.lineas.count(), 1)
 
     def test_cantidades_invalidas_se_rechazan(self):
@@ -201,3 +226,71 @@ class RecepcionTests(TestCase):
     def test_sin_iniciar_sesion_no_se_puede_usar(self):
         self.client.logout()
         self.assertEqual(self.client.get(reverse('lista_recepciones')).status_code, 302)
+
+
+class IngresarUnidadesTests(TestCase):
+    """Ingreso directo de unidades, identificado con la factura del proveedor."""
+
+    def setUp(self):
+        self.admin = User.objects.create_superuser('principal', password='Tienda-Segura-2026')
+        self.otro = User.objects.create_superuser('segundo', password='Tienda-Segura-2026')
+        self.client.force_login(self.admin)
+        categoria, _ = Categoria.objects.get_or_create(nombre='Mercado')
+        self.arroz = Producto.objects.create(categoria=categoria, nombre='Arroz Diana',
+                                             precio=Decimal('4000'), stock=Decimal('10'))
+        self.url = reverse('ingresar_unidades', args=[self.arroz.id])
+
+    def ingresar(self, cantidad, factura='1234', proveedor='Diana', confirmar=False):
+        datos = {'proveedor': proveedor, 'numero_factura': factura, 'cantidad': cantidad}
+        if confirmar:
+            datos['confirmar'] = '1'
+        return self.client.post(self.url, datos)
+
+    def test_el_ingreso_suma_al_stock_y_queda_con_su_factura(self):
+        self.ingresar('20')
+        self.arroz.refresh_from_db()
+        self.assertEqual(self.arroz.stock, Decimal('30'))
+        recepcion = Recepcion.objects.get(numero_factura='1234')
+        linea = recepcion.lineas.get()
+        self.assertTrue(linea.ingresada)
+        self.assertEqual(linea.cantidad, Decimal('20'))
+        self.assertEqual(linea.ingresada_por, self.admin)
+
+    def test_sin_factura_o_sin_proveedor_no_se_ingresa(self):
+        self.ingresar('20', factura='')
+        self.ingresar('20', proveedor='')
+        self.arroz.refresh_from_db()
+        self.assertEqual(self.arroz.stock, Decimal('10'))
+        self.assertEqual(Recepcion.objects.count(), 0)
+
+    def test_cantidad_invalida_no_se_ingresa(self):
+        for cantidad in ('0', '-5', 'abc', '1.5'):
+            self.ingresar(cantidad)
+        self.arroz.refresh_from_db()
+        self.assertEqual(self.arroz.stock, Decimal('10'))
+
+    def test_si_la_factura_ya_trajo_el_producto_se_avisa_y_no_se_suma(self):
+        self.ingresar('20')
+        self.client.force_login(self.otro)                                     # otro administrador
+        respuesta = self.ingresar('21')
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(respuesta.context['aviso']['ya_ingresado'], Decimal('20'))
+        self.arroz.refresh_from_db()
+        self.assertEqual(self.arroz.stock, Decimal('30'))                      # 10 + 20, todavía sin los 21
+
+    def test_al_confirmar_se_suma_y_queda_otra_linea_con_quien_la_ingreso(self):
+        self.ingresar('20')
+        self.client.force_login(self.otro)
+        self.ingresar('21', confirmar=True)
+        self.arroz.refresh_from_db()
+        self.assertEqual(self.arroz.stock, Decimal('51'))                      # 10 + 20 + 21
+        recepcion = Recepcion.objects.get(numero_factura='1234')
+        self.assertEqual(recepcion.lineas.count(), 2)
+        self.assertEqual(recepcion.lineas.order_by('id').last().ingresada_por, self.otro)
+
+    def test_otra_factura_no_pregunta(self):
+        self.ingresar('20', factura='1234')
+        respuesta = self.ingresar('5', factura='9999')
+        self.assertEqual(respuesta.status_code, 302)
+        self.arroz.refresh_from_db()
+        self.assertEqual(self.arroz.stock, Decimal('35'))

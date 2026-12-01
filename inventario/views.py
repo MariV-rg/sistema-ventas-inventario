@@ -233,45 +233,85 @@ def alertas_stock(request):
 
 @rol_requerido(Rol.ADMINISTRADOR)
 def ingresar_unidades(request, id):
-    producto = get_object_or_404(Producto, id=id, activo=True)
-    es_peso = producto.categoria.es_peso_variable
+    """
+    Ingreso de unidades identificado con la factura del proveedor.
+    El ingreso queda guardado (factura, quién y cuándo) y, si esa factura ya trajo este producto,
+    se avisa cuánto entró y se pregunta si se quiere agregar más.
+    """
+    producto = get_object_or_404(Producto.objects.select_related('categoria'), id=id, activo=True)
     errors = []
     datos = {}
+    aviso = None
 
     if request.method == 'POST':
         # Si algo sale mal, el formulario conserva lo que el usuario escribió
         datos = request.POST
+        proveedor = ' '.join(request.POST.get('proveedor', '').split())
+        factura = request.POST.get('numero_factura', '').strip()
+        confirmar = request.POST.get('confirmar') == '1'
 
-        cantidad = a_decimal(request.POST.get('cantidad', '').strip(), 10 ** 7)
-
-        # 11B: la cantidad tiene que ser un número mayor que 0
-        if cantidad is None or cantidad <= 0:
-            errors.append('La cantidad debe ser un número mayor que 0.')
-        elif cantidad.as_tuple().exponent < -3:
-            errors.append('La cantidad puede tener máximo 3 decimales.')
-        # 5E: los productos por unidad no se cuentan en fracciones
-        elif not es_peso and cantidad != cantidad.to_integral_value():
-            errors.append('Este producto se maneja por unidades: ingresa un número entero.')
+        # 11B: la cantidad tiene que ser válida (mayor que 0, decimales según el producto)
+        error_cantidad, cantidad = validar_cantidad_ingreso(request.POST.get('cantidad', ''), producto)
+        if error_cantidad:
+            errors.append(error_cantidad)
         elif producto.stock + cantidad >= 10 ** 7:
             errors.append('Con esa cantidad el stock superaría el máximo permitido.')
 
-        # 11A: si todo está bien, la cantidad se suma al stock actual.
-        # 10C: como las alertas se calculan al abrirlas, el producto sale solo si ya supera el mínimo.
+        # la factura identifica el ingreso
+        if not proveedor:
+            errors.append('El proveedor es obligatorio.')
+        elif len(proveedor) > 100:
+            errors.append('El nombre del proveedor no puede tener más de 100 caracteres.')
+        if not factura:
+            errors.append('El número de factura es obligatorio.')
+        elif len(factura) > 50:
+            errors.append('El número de factura no puede tener más de 50 caracteres.')
+
         if not errors:
-            producto.stock += cantidad
-            producto.save(update_fields=['stock'])
+            recepcion = Recepcion.objects.filter(proveedor__iexact=proveedor, numero_factura__iexact=factura).first()
+            previas = (list(recepcion.lineas.filter(producto=producto).select_related('ingresada_por'))
+                       if recepcion else [])
 
-            messages.success(
-                request,
-                f'Ingreso registrado: {formats.localize(cantidad.normalize())} para "{producto.nombre}". '
-                f'Stock actual: {formats.localize(producto.stock.normalize())}.'
-            )
-            return redirect('consultar_inventario')
+            if previas and not confirmar:
+                # esa factura ya trajo este producto: se avisa y se pregunta
+                aviso = {
+                    'recepcion': recepcion,
+                    'previas': previas,
+                    'ya_ingresado': sum((l.cantidad for l in previas if l.ingresada), Decimal('0')),
+                    'por_ingresar': sum((l.cantidad for l in previas if not l.ingresada), Decimal('0')),
+                    'proveedor': proveedor,
+                    'factura': factura,
+                    'cantidad': cantidad,
+                    'cantidad_texto': format(cantidad.normalize(), 'f'),     # para el campo oculto, sin formato regional
+                    'unidad': unidad_de(producto),
+                }
+            else:
+                if recepcion is None:
+                    recepcion = Recepcion.objects.create(
+                        proveedor=proveedor, numero_factura=factura,
+                        fecha=timezone.localdate(), registrada_por=request.user)
+                with transaction.atomic():
+                    # 11A: la cantidad se suma al stock actual y queda registrada con la factura
+                    Producto.objects.filter(id=producto.id).update(stock=F('stock') + cantidad)
+                    LineaRecepcion.objects.create(
+                        recepcion=recepcion, producto=producto, cantidad=cantidad,
+                        ingresada=True, ingresada_por=request.user, ingresada_en=timezone.now())
+                producto.refresh_from_db()
+                # 10C: como las alertas se calculan al abrirlas, el producto sale solo si ya supera el mínimo.
+                messages.success(
+                    request,
+                    f'Ingreso registrado con la factura {factura}: {formats.localize(cantidad.normalize())} '
+                    f'para "{producto.nombre}". Stock actual: {formats.localize(producto.stock.normalize())}.'
+                )
+                return redirect('consultar_inventario')
 
+    proveedores = list(Recepcion.objects.order_by('proveedor').values_list('proveedor', flat=True).distinct())
     return render(request, 'ingresar_unidades.html', {
         'producto': producto,
         'errors': errors,
         'datos': datos,
+        'aviso': aviso,
+        'proveedores': proveedores,
     })
 
 
@@ -472,10 +512,9 @@ def detalle_recepcion(request, id):
 
     total = len(lineas)
     ingresadas = sum(1 for l in lineas if l.ingresada)
-    en_la_factura = [l.producto_id for l in lineas]
     disponibles = [
         {'id': p.id, 'nombre': p.nombre, 'unidad': unidad_de(p)}
-        for p in Producto.objects.filter(activo=True).exclude(id__in=en_la_factura).select_related('categoria')
+        for p in Producto.objects.filter(activo=True).select_related('categoria')
     ]
     return render(request, 'recepcion_detalle.html', {
         'recepcion': recepcion,
@@ -498,15 +537,37 @@ def agregar_linea_recepcion(request, id):
                 if producto_id.isdigit() else None)
     if producto is None:
         messages.error(request, 'Elige el producto de la factura.')
-    elif recepcion.lineas.filter(producto=producto).exists():
-        messages.error(request, f'"{producto.nombre}" ya está en esta factura.')
+        return redirect('detalle_recepcion', id=recepcion.id)
+
+    error, cantidad = validar_cantidad_ingreso(request.POST.get('cantidad', ''), producto)
+    if error:
+        messages.error(request, error)
+        return redirect('detalle_recepcion', id=recepcion.id)
+
+    # Si esa factura ya tiene este producto, se avisa cuánto entró y se pregunta si se quiere agregar más
+    previas = list(recepcion.lineas.filter(producto=producto).select_related('ingresada_por'))
+    if previas and request.POST.get('confirmar') != '1':
+        ya_ingresado = sum((l.cantidad for l in previas if l.ingresada), Decimal('0'))
+        por_ingresar = sum((l.cantidad for l in previas if not l.ingresada), Decimal('0'))
+        return render(request, 'recepcion_confirmar_mas.html', {
+            'recepcion': recepcion,
+            'producto': producto,
+            'unidad': unidad_de(producto),
+            'previas': previas,
+            'ya_ingresado': ya_ingresado,
+            'por_ingresar': por_ingresar,
+            'cantidad': cantidad,
+            'cantidad_texto': format(cantidad.normalize(), 'f'),        # para el campo oculto, sin formato regional
+        })
+
+    LineaRecepcion.objects.create(recepcion=recepcion, producto=producto, cantidad=cantidad)   # 24C
+    if previas:
+        messages.success(
+            request,
+            f'Se agregaron {formats.localize(cantidad.normalize())} {unidad_de(producto)} más de '
+            f'"{producto.nombre}" a la factura. Quedan pendientes hasta que las ingreses.')
     else:
-        error, cantidad = validar_cantidad_ingreso(request.POST.get('cantidad', ''), producto)
-        if error:
-            messages.error(request, error)
-        else:
-            LineaRecepcion.objects.create(recepcion=recepcion, producto=producto, cantidad=cantidad)   # 24C
-            messages.success(request, f'"{producto.nombre}" agregado a la factura como pendiente.')
+        messages.success(request, f'"{producto.nombre}" agregado a la factura como pendiente.')
     return redirect('detalle_recepcion', id=recepcion.id)
 
 
